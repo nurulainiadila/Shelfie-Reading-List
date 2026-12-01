@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/book.dart';
 import '../widgets/book_card.dart';
+import 'add_book_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -199,13 +200,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
       // 6. Floating Action Button for Maisarah's Add Book Screen
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Navigate to Add Book screen'),
-              duration: Duration(seconds: 1),
-            ),
+        onPressed: () async {
+          final Book? newBook = await Navigator.push<Book>(
+            context,
+            MaterialPageRoute(builder: (_) => const AddBookScreen()),
           );
+          if (newBook != null) {
+            setState(() => _allBooks.add(newBook));
+          }
         },
         backgroundColor: const Color(0xFFE25845),
         shape: const CircleBorder(),
