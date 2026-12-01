@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'models/book.dart';
 import 'screens/home_screen.dart';
+import 'screens/profile_screen.dart';
 
 void main() {
   runApp(const ShelfieApp());
@@ -32,10 +34,9 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    // Placeholder for Alya's ProfileScreen
-    Center(child: Text('Profile / About Screen (Coming Soon)')),
+  late final List<Widget> _screens = [
+    const HomeScreen(),
+    ProfileScreen(books: dummyBooks),
   ];
 
   @override
