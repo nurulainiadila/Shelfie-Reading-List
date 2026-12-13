@@ -4,6 +4,7 @@ import '../widgets/book_card.dart';
 import 'book_details_screen.dart';
 import 'add_book_screen.dart';
 import 'profile_screen.dart'; 
+import 'edit_book_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final List<Book> books;
@@ -86,14 +87,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 book = updatedBook;
                 setDetailsState(() {});
               },
-              onEdit: () {
-                ScaffoldMessenger.of(detailsContext).showSnackBar(
-                  SnackBar(
-                    content: Text('Edit "${currentBook.title}"'),
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
-              },
+              onEdit: () async {
+              final updatedBook = await Navigator.of(detailsContext).push<Book>(
+                MaterialPageRoute(
+                  builder: (_) => EditBookScreen(book: currentBook),
+                ),
+              );
+              if (updatedBook == null || !mounted) return; // user pressed back
+
+              // So "Undo done" goes back to the right status
+              if (updatedBook.status == 'Done' && currentBook.status != 'Done') {
+                previousStatus = currentBook.status;
+              }
+
+              final updatedList = List<Book>.from(widget.books);
+              if (currentIndex != -1) {
+                updatedList[currentIndex] = updatedBook;
+              }
+              await widget.onBooksChanged(updatedList);
+
+              book = updatedBook;
+              if (detailsContext.mounted) setDetailsState(() {});
+            },
               onDelete: () async {
                 final updatedList = List<Book>.from(widget.books);
                 if (currentIndex != -1) {

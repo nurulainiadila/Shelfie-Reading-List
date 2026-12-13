@@ -92,7 +92,7 @@ class BookDetailsScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _BookCoverBanner(
+                  BookCoverBanner(
                     title: book.title,
                     author: book.author,
                   ),
@@ -304,11 +304,11 @@ _CoverPalette _paletteForBook(String title, String author) {
   return _coverPalettes[hash % _coverPalettes.length];
 }
 
-class _BookCoverBanner extends StatelessWidget {
+class BookCoverBanner extends StatelessWidget {
   final String title;
   final String author;
 
-  const _BookCoverBanner({
+  const BookCoverBanner({
     required this.title,
     required this.author,
   });
