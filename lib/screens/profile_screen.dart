@@ -1,12 +1,66 @@
 import 'package:flutter/material.dart';
 import '../models/book.dart';
 
+class ProfileAvatarOption {
+  final IconData icon;
+  final Color bgColor;
+  final Color iconColor;
+
+  const ProfileAvatarOption({
+    required this.icon,
+    required this.bgColor,
+    required this.iconColor,
+  });
+}
+
+const List<ProfileAvatarOption> profileAvatars = [
+  ProfileAvatarOption(
+    icon: Icons.person_rounded,
+    bgColor: Color(0xFFFCE8E5),
+    iconColor: Color(0xFFE25845),
+  ),
+  ProfileAvatarOption(
+    icon: Icons.auto_stories_rounded,
+    bgColor: Color(0xFFE3F2FD),
+    iconColor: Color(0xFF2F5D8A),
+  ),
+  ProfileAvatarOption(
+    icon: Icons.local_cafe_rounded,
+    bgColor: Color(0xFFFFF3CD),
+    iconColor: Color(0xFFB57B18),
+  ),
+  ProfileAvatarOption(
+    icon: Icons.pets_rounded,
+    bgColor: Color(0xFFE6F4EA),
+    iconColor: Color(0xFF2E7D5B),
+  ),
+  ProfileAvatarOption(
+    icon: Icons.nightlight_round,
+    bgColor: Color(0xFFEDE7F6),
+    iconColor: Color(0xFF6C5B9B),
+  ),
+  ProfileAvatarOption(
+    icon: Icons.local_florist_rounded,
+    bgColor: Color(0xFFFCE4EC),
+    iconColor: Color(0xFFC2185B),
+  ),
+];
+
 class ProfileScreen extends StatefulWidget {
   final List<Book> books;
+  final String displayName;
+  final String handle;
+  final int avatarIndex; 
+  final Future<void> Function(String name, String handle, int avatarIndex)
+      onProfileSaved; 
 
   const ProfileScreen({
     super.key,
     required this.books,
+    required this.displayName,
+    required this.handle,
+    required this.avatarIndex, 
+    required this.onProfileSaved, 
   });
 
   @override
@@ -14,59 +68,143 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String _displayName = 'Aini';
-  String _handle = '@aini123';
+  static const List<({String label, Color color})> _baseGenres = [
+    (label: 'Fiction', color: Color(0xFF5C7AEA)),
+    (label: 'Mystery', color: Color(0xFF5C7AEA)),
+    (label: 'Fantasy', color: Color(0xFFD99B26)),
+    (label: 'Biography', color: Color(0xFF8E9299)),
+    (label: 'Self-Help', color: Color(0xFF5C7AEA)),
+  ];
 
-  // Sample daily pages matching days 19 to 28 from your sketch
-  final List<int> _days = [19, 20, 21, 22, 23, 24, 25, 26, 27, 28];
-  final List<int> _dailyPages = [4, 2, 30, 30, 20, 13, 3, 10, 1, 1];
+  List<({String label, int pages, Color color})> _buildGenreBreakdown() {
+    final Map<String, int> totals = {
+      for (final g in _baseGenres) g.label: 0,
+    };
+
+    for (final book in widget.books) {
+      final normalizedGenre =
+          book.genre.toLowerCase() == 'self-help' ? 'Self-Help' : book.genre;
+
+      totals[normalizedGenre] = (totals[normalizedGenre] ?? 0) + book.pages;
+    }
+
+    final result = <({String label, int pages, Color color})>[];
+
+    for (final g in _baseGenres) {
+      result.add((label: g.label, pages: totals[g.label] ?? 0, color: g.color));
+    }
+
+    for (final entry in totals.entries) {
+      final alreadyListed = _baseGenres.any((g) => g.label == entry.key);
+      if (!alreadyListed && entry.value > 0) {
+        result.add((
+          label: entry.key,
+          pages: entry.value,
+          color: const Color(0xFFE25845),
+        ));
+      }
+    }
+
+    return result;
+  }
 
   Future<void> _openEditProfileDialog() async {
-    final nameController = TextEditingController(text: _displayName);
-    final handleController = TextEditingController(text: _handle);
+    final nameController = TextEditingController(text: widget.displayName);
+    final handleController = TextEditingController(text: widget.handle);
+    int selectedAvatar = widget.avatarIndex; 
 
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) {
-        return AlertDialog(
-          title: const Text('Edit Profile'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Name'),
+        return StatefulBuilder( 
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Edit Profile'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Choose profile picture',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap( 
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: List.generate(profileAvatars.length, (index) {
+                        final option = profileAvatars[index];
+                        final isSelected = selectedAvatar == index;
+                        return GestureDetector(
+                          onTap: () =>
+                              setDialogState(() => selectedAvatar = index),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFFE25845)
+                                    : Colors.transparent,
+                                width: 2.5,
+                              ),
+                            ),
+                            child: CircleAvatar(
+                              radius: 22,
+                              backgroundColor: option.bgColor,
+                              child: Icon(
+                                option.icon,
+                                color: option.iconColor,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: nameController,
+                      decoration: const InputDecoration(labelText: 'Name'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: handleController,
+                      decoration: const InputDecoration(labelText: 'Username'),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: handleController,
-                decoration: const InputDecoration(labelText: 'Username'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save'),
-            ),
-          ],
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Save'),
+                ),
+              ],
+            );
+          },
         );
       },
     );
 
     if (saved == true) {
-      setState(() {
-        final newName = nameController.text.trim();
-        final newHandle = handleController.text.trim();
-        if (newName.isNotEmpty) _displayName = newName;
-        if (newHandle.isNotEmpty) {
-          _handle = newHandle.startsWith('@') ? newHandle : '@$newHandle';
-        }
-      });
+      final newName = nameController.text.trim().isEmpty
+          ? widget.displayName
+          : nameController.text.trim();
+      final rawHandle = handleController.text.trim();
+      final newHandle = rawHandle.isEmpty
+          ? widget.handle
+          : (rawHandle.startsWith('@') ? rawHandle : '@$rawHandle');
+
+      await widget.onProfileSaved(newName, newHandle, selectedAvatar); 
     }
 
     nameController.dispose();
@@ -87,11 +225,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final totalPages =
         widget.books.fold<int>(0, (sum, book) => sum + book.pages);
 
-    final maxPages = _dailyPages.reduce((a, b) => a > b ? a : b);
+    final genreStats = _buildGenreBreakdown();
+    final maxGenrePages = genreStats.fold<int>(
+      0,
+      (maxVal, item) => item.pages > maxVal ? item.pages : maxVal,
+    );
+
+    final currentAvatar = profileAvatars[
+        widget.avatarIndex.clamp(0, profileAvatars.length - 1)]; 
 
     return Scaffold(
+      backgroundColor: const Color(0xFFFAF6F0),
       appBar: AppBar(
-        title: const Text('Profile'),
+        backgroundColor: const Color(0xFFFAF6F0),
+        title: const Text(
+          'Profile',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -101,13 +251,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // Profile Header
             Row(
               children: [
-                const CircleAvatar(
-                  radius: 34,
-                  backgroundColor: Color(0xFFFCE8E5),
-                  child: Icon(
-                    Icons.person,
-                    size: 36,
-                    color: Color(0xFFE25845),
+                GestureDetector( 
+                  onTap: _openEditProfileDialog,
+                  child: Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 34,
+                        backgroundColor: currentAvatar.bgColor,
+                        child: Icon(
+                          currentAvatar.icon,
+                          size: 36,
+                          color: currentAvatar.iconColor,
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFE25845),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 12,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -116,14 +289,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _displayName,
+                        widget.displayName,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        _handle,
+                        widget.handle,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
@@ -148,7 +321,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  'Nov 2026',
+                  'Dec 2026',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
@@ -157,9 +330,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             // Reading Statistics Card
             Card(
+              color: const Color(0xFFFFFDFA),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(width: 1.5),
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFFE8DDD0), width: 1.2),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -207,69 +381,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 24),
 
-            // Activity Rhythm Header
+            // Genre Distribution Header
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Activity rhythm',
+                  'Genre distribution',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  'pages',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  'Pages by genre',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF7A746E),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
 
-            // Activity Rhythm Bar Chart
+            // Genre Distribution Card
             Card(
+              color: const Color(0xFFFFFDFA),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(width: 1.5),
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFFE8DDD0), width: 1.2),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
-                child: SizedBox(
-                  height: 170,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: List.generate(_days.length, (index) {
-                      final pages = _dailyPages[index];
-                      final heightFactor =
-                          maxPages == 0 ? 0.0 : pages / maxPages;
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: List.generate(genreStats.length, (index) {
+                    final item = genreStats[index];
+                    final ratio =
+                        maxGenrePages == 0 ? 0.0 : item.pages / maxGenrePages;
 
-                      return Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              '$pages',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Container(
-                              height: (heightFactor * 105).clamp(4.0, 105.0),
-                              width: 14,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE25845),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${_days[index]}',
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                  ),
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        bottom: index == genreStats.length - 1 ? 0 : 16,
+                      ),
+                      child: _GenreProgressRow(
+                        genre: item.label,
+                        pages: item.pages,
+                        progress: ratio,
+                        barColor: item.color,
+                      ),
+                    );
+                  }),
                 ),
               ),
             ),
@@ -289,6 +446,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _GenreProgressRow extends StatelessWidget {
+  final String genre;
+  final int pages;
+  final double progress;
+  final Color barColor;
+
+  const _GenreProgressRow({
+    required this.genre,
+    required this.pages,
+    required this.progress,
+    required this.barColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              genre,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF2D2A26),
+              ),
+            ),
+            Text(
+              '$pages pages',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF7A746E),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const minDotWidth = 10.0;
+            final fillWidth = progress <= 0
+                ? minDotWidth
+                : (constraints.maxWidth * progress)
+                    .clamp(minDotWidth, constraints.maxWidth);
+
+            return Stack(
+              children: [
+                Container(
+                  height: 8,
+                  width: constraints.maxWidth,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEDE6DC),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  height: 8,
+                  width: fillWidth,
+                  decoration: BoxDecoration(
+                    color: barColor,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

@@ -3,24 +3,34 @@ import '../models/book.dart';
 import '../widgets/book_card.dart';
 import 'book_details_screen.dart';
 import 'add_book_screen.dart';
+import 'profile_screen.dart'; 
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final List<Book> books;
+  final String displayName; 
+  final int avatarIndex; 
+  final Future<void> Function(List<Book> updatedBooks) onBooksChanged;
+
+  const HomeScreen({
+    super.key,
+    required this.books,
+    required this.displayName, 
+    required this.avatarIndex, 
+    required this.onBooksChanged,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final List<Book> _allBooks = List.from(dummyBooks);
   String _searchQuery = '';
   String _selectedStatus = 'All';
 
   final List<String> _statuses = ['All', 'To Read', 'Reading', 'Done'];
 
-  // Filter books by search text and reading status
   List<Book> get _filteredBooks {
-    return _allBooks.where((book) {
+    return widget.books.where((book) {
       final matchesStatus =
           _selectedStatus == 'All' || book.status == _selectedStatus;
       final matchesSearch =
@@ -30,11 +40,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
   }
 
-void _openBookDetails(Book book) {
-    final initialIndex = _allBooks.indexOf(book);
+  void _openBookDetails(Book book) {
+    final initialIndex = widget.books.indexOf(book);
     if (initialIndex == -1) return;
 
-    // Remember the status before marking as 'Done' so Undo restores it accurately
     String previousStatus =
         book.status.toLowerCase() == 'done' ? 'Reading' : book.status;
 
@@ -42,13 +51,13 @@ void _openBookDetails(Book book) {
       MaterialPageRoute(
         builder: (_) => StatefulBuilder(
           builder: (detailsContext, setDetailsState) {
-            final currentIndex = _allBooks.indexOf(book);
+            final currentIndex = widget.books.indexOf(book);
             final currentBook =
-                currentIndex != -1 ? _allBooks[currentIndex] : book;
+                currentIndex != -1 ? widget.books[currentIndex] : book;
 
             return BookDetailsScreen(
               book: currentBook,
-              onMarkAsDone: () {
+              onMarkAsDone: () async {
                 final isCurrentlyDone =
                     currentBook.status.toLowerCase() == 'done';
 
@@ -68,16 +77,16 @@ void _openBookDetails(Book book) {
                   note: currentBook.note,
                 );
 
-                setState(() {
-                  if (currentIndex != -1) {
-                    _allBooks[currentIndex] = updatedBook;
-                  }
-                });
+                final updatedList = List<Book>.from(widget.books);
+                if (currentIndex != -1) {
+                  updatedList[currentIndex] = updatedBook;
+                }
+
+                await widget.onBooksChanged(updatedList);
                 book = updatedBook;
                 setDetailsState(() {});
               },
               onEdit: () {
-                // Hook up edit form navigation here for Week 9/10
                 ScaffoldMessenger.of(detailsContext).showSnackBar(
                   SnackBar(
                     content: Text('Edit "${currentBook.title}"'),
@@ -85,12 +94,12 @@ void _openBookDetails(Book book) {
                   ),
                 );
               },
-              onDelete: () {
-                setState(() {
-                  if (currentIndex != -1) {
-                    _allBooks.removeAt(currentIndex);
-                  }
-                });
+              onDelete: () async {
+                final updatedList = List<Book>.from(widget.books);
+                if (currentIndex != -1) {
+                  updatedList.removeAt(currentIndex);
+                }
+                await widget.onBooksChanged(updatedList);
               },
             );
           },
@@ -102,35 +111,40 @@ void _openBookDetails(Book book) {
   @override
   Widget build(BuildContext context) {
     final books = _filteredBooks;
+    final currentAvatar = profileAvatars[
+        widget.avatarIndex.clamp(0, profileAvatars.length - 1)]; 
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF6F0), // Warm cream background
+      backgroundColor: const Color(0xFFFAF6F0),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Header
+              // 1. Header (now reflects saved displayName and avatar)
               Row(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar( 
                     radius: 22,
-                    backgroundColor: Color(0xFFE8DDD0),
-                    child: Icon(Icons.person, color: Color(0xFF5C554E)),
+                    backgroundColor: currentAvatar.bgColor,
+                    child: Icon(
+                      currentAvatar.icon,
+                      color: currentAvatar.iconColor,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children: [
                       Text(
-                        'Hi, Aini!',
-                        style: TextStyle(
+                        'Hi, ${widget.displayName}!', 
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Color(0xFF7A746E),
                         ),
                       ),
-                      Text(
+                      const Text(
                         'Shelfie',
                         style: TextStyle(
                           fontSize: 22,
@@ -260,7 +274,7 @@ void _openBookDetails(Book book) {
         ),
       ),
 
-      // 6. Floating Action Button for Maisarah's Add Book Screen
+      // 6. Floating Action Button
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
           final Book? newBook = await Navigator.push<Book>(
@@ -268,7 +282,8 @@ void _openBookDetails(Book book) {
             MaterialPageRoute(builder: (_) => const AddBookScreen()),
           );
           if (newBook != null) {
-            setState(() => _allBooks.add(newBook));
+            final updatedList = [...widget.books, newBook];
+            await widget.onBooksChanged(updatedList);
           }
         },
         backgroundColor: const Color(0xFFE25845),

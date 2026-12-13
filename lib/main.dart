@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'models/book.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
+import 'services/book_storage.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized(); 
   runApp(const ShelfieApp());
 }
 
@@ -32,17 +34,81 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  int _currentIndex = 0;
+  final BookStorage _storage = BookStorage();
 
-  late final List<Widget> _screens = [
-    const HomeScreen(),
-    ProfileScreen(books: dummyBooks),
-  ];
+  int _currentIndex = 0;
+  bool _loading = true;
+  List<Book> _books = [];
+  String _displayName = 'Aini';
+  String _handle = '@aini123';
+  int _avatarIndex = 0; 
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedData();
+  }
+
+  Future<void> _loadSavedData() async {
+    final loadedBooks = await _storage.loadBooks();
+    final loadedProfile = await _storage.loadProfile();
+
+    if (!mounted) return;
+    setState(() {
+      _books = loadedBooks;
+      _displayName = loadedProfile.name;
+      _handle = loadedProfile.handle;
+      _avatarIndex = loadedProfile.avatarIndex; 
+      _loading = false;
+    });
+  }
+
+  Future<void> _updateBooks(List<Book> updatedBooks) async {
+    setState(() {
+      _books = updatedBooks;
+    });
+    await _storage.saveBooks(updatedBooks);
+  }
+
+  Future<void> _updateProfile(
+    String newName,
+    String newHandle,
+    int newAvatarIndex, 
+  ) async {
+    setState(() {
+      _displayName = newName;
+      _handle = newHandle;
+      _avatarIndex = newAvatarIndex; 
+    });
+    await _storage.saveProfile(newName, newHandle, newAvatarIndex); 
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final screens = [
+      HomeScreen(
+        books: _books,
+        displayName: _displayName, 
+        avatarIndex: _avatarIndex, 
+        onBooksChanged: _updateBooks,
+      ),
+      ProfileScreen(
+        books: _books,
+        displayName: _displayName,
+        handle: _handle,
+        avatarIndex: _avatarIndex, 
+        onProfileSaved: _updateProfile,
+      ),
+    ];
+
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),

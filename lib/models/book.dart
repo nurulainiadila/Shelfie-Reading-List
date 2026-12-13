@@ -16,6 +16,30 @@ class Book {
     required this.pages,
     required this.note,
   });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'title': title,
+      'author': author,
+      'description': description,
+      'genre': genre,
+      'status': status,
+      'pages': pages,
+      'note': note,
+    };
+  }
+
+  factory Book.fromJson(Map<String, dynamic> json) {
+    return Book(
+      title: json['title'] as String? ?? '',
+      author: json['author'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      genre: json['genre'] as String? ?? '',
+      status: json['status'] as String? ?? 'To Read',
+      pages: (json['pages'] as num?)?.toInt() ?? 0,
+      note: json['note'] as String? ?? '',
+    );
+  }
 }
 
 // Dummy data for Milestone 1
