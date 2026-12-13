@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/book.dart';
 import '../widgets/book_card.dart';
+import 'book_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,6 +27,75 @@ class _HomeScreenState extends State<HomeScreen> {
           book.author.toLowerCase().contains(_searchQuery.toLowerCase());
       return matchesStatus && matchesSearch;
     }).toList();
+  }
+
+void _openBookDetails(Book book) {
+    final initialIndex = _allBooks.indexOf(book);
+    if (initialIndex == -1) return;
+
+    // Remember the status before marking as 'Done' so Undo restores it accurately
+    String previousStatus =
+        book.status.toLowerCase() == 'done' ? 'Reading' : book.status;
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => StatefulBuilder(
+          builder: (detailsContext, setDetailsState) {
+            final currentIndex = _allBooks.indexOf(book);
+            final currentBook =
+                currentIndex != -1 ? _allBooks[currentIndex] : book;
+
+            return BookDetailsScreen(
+              book: currentBook,
+              onMarkAsDone: () {
+                final isCurrentlyDone =
+                    currentBook.status.toLowerCase() == 'done';
+
+                if (!isCurrentlyDone) {
+                  previousStatus = currentBook.status;
+                }
+
+                final nextStatus = isCurrentlyDone ? previousStatus : 'Done';
+
+                final updatedBook = Book(
+                  title: currentBook.title,
+                  author: currentBook.author,
+                  description: currentBook.description,
+                  genre: currentBook.genre,
+                  status: nextStatus,
+                  pages: currentBook.pages,
+                  note: currentBook.note,
+                );
+
+                setState(() {
+                  if (currentIndex != -1) {
+                    _allBooks[currentIndex] = updatedBook;
+                  }
+                });
+                book = updatedBook;
+                setDetailsState(() {});
+              },
+              onEdit: () {
+                // Hook up edit form navigation here for Week 9/10
+                ScaffoldMessenger.of(detailsContext).showSnackBar(
+                  SnackBar(
+                    content: Text('Edit "${currentBook.title}"'),
+                    duration: const Duration(seconds: 1),
+                  ),
+                );
+              },
+              onDelete: () {
+                setState(() {
+                  if (currentIndex != -1) {
+                    _allBooks.removeAt(currentIndex);
+                  }
+                });
+              },
+            );
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -179,15 +249,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           final book = books[index];
                           return BookCard(
                             book: book,
-                            onTap: () {
-                              // Placeholder for Maira's BookDetailsScreen
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Open details for: ${book.title}'),
-                                  duration: const Duration(seconds: 1),
-                                ),
-                              );
-                            },
+                            onTap: () => _openBookDetails(book),
                           );
                         },
                       ),
