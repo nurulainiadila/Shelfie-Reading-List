@@ -29,9 +29,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
   }
 
-  void _openBookDetails(Book book) {
+void _openBookDetails(Book book) {
     final initialIndex = _allBooks.indexOf(book);
     if (initialIndex == -1) return;
+
+    // Remember the status before marking as 'Done' so Undo restores it accurately
+    String previousStatus =
+        book.status.toLowerCase() == 'done' ? 'Reading' : book.status;
 
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -44,10 +48,14 @@ class _HomeScreenState extends State<HomeScreen> {
             return BookDetailsScreen(
               book: currentBook,
               onMarkAsDone: () {
-                final nextStatus =
-                    currentBook.status.toLowerCase() == 'done'
-                        ? 'Reading'
-                        : 'Done';
+                final isCurrentlyDone =
+                    currentBook.status.toLowerCase() == 'done';
+
+                if (!isCurrentlyDone) {
+                  previousStatus = currentBook.status;
+                }
+
+                final nextStatus = isCurrentlyDone ? previousStatus : 'Done';
 
                 final updatedBook = Book(
                   title: currentBook.title,
